@@ -31,34 +31,52 @@ objects:
               cpu: ${CPU_REQUEST}
               memory: ${MEMORY_REQUEST}
           env:
-            - name: INSIGHTS_RESULTS_CLEANER__STORAGE__PG_PARAMS
-              value: ${PG_PARAMS}
-            - name: INSIGHTS_RESULTS_CLEANER__STORAGE__DB_DRIVER
-              value: postgres
-            - name: INSIGHTS_RESULTS_CLEANER__STORAGE__SCHEMA
-              value: ocp_recommendations
-            - name: INSIGHTS_RESULTS_CLEANER__LOGGING__DEBUG
-              value: "${DEBUG}"
-            - name: INSIGHTS_RESULTS_CLEANER__LOGGING__LOG_DEVEL
-              value: "${LOG_LEVEL}"
-            - name: INSIGHTS_RESULTS_CLEANER__CLEANER__MAX_AGE
-              value: "${MAX_AGE}"
-            - name: INSIGHTS_RESULTS_CLEANER__LOGGING__LOGGING_TO_SENTRY_ENABLED
-              value: ${SENTRY_ENABLED}
+            - name: INSIGHTS_RESULTS_CLEANER_CONFIG_FILE
+              value: /data/config.toml
             - name: INSIGHTS_RESULTS_CLEANER__SENTRY__DSN
               valueFrom:
                 secretKeyRef:
                   key: dsn
                   name: insights-results-aggregator-cleaner-dsn
                   optional: true
-            - name: INSIGHTS_RESULTS_CLEANER__SENTRY__ENVIRONMENT
-              value: ${ENV_NAME}
+          volumeMounts:
+            - mountPath: /data
+              name: cleaner-config
+          volumes:
+            - name: cleaner-config
+              configMap:
+                name: insights-aggregator-cleaner-config-map
           command:
             - ./insights-results-aggregator-cleaner
             - -dry-run=${DRY_RUN}
             - -cleanup-all=${CLEANUP_ALL}
     database:
       sharedDbAppName: ccx-insights-results
+
+- kind: ConfigMap
+  apiVersion: v1
+  metadata:
+    name: insights-aggregator-cleaner-config-map
+    labels:
+      app: insights-aggregator-cleaner
+  data:
+    config.toml: |-
+      [storage]
+      db_driver = "postgres"
+      pg_params = "${PG_PARAMS}"
+      schema = "ocp_recommendations"
+
+      [logging]
+      debug = ${DEBUG}
+      log_level = "${LOG_LEVEL}"
+      logging_to_sentry_enabled = ${SENTRY_ENABLED}
+
+      [cleaner]
+      max_age = "${MAX_AGE}"
+
+      [sentry]
+      dsn = ""
+      environment = "${ENV_NAME}"
 
 parameters:
 - description: Image name
